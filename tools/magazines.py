@@ -53,6 +53,7 @@ class Edition:
     expected_music: int | None = None
     expected_graphics: int | None = None
     diet_packed: bool = False
+    source_format: str = "eos"
     source_label: str = ""
 
     @property
@@ -119,6 +120,20 @@ REGISTRY: dict[str, Edition] = {
         expected_music=6,
         expected_graphics=12,
         diet_packed=True,
+    ),
+    "dragon4": Edition(
+        key="dragon4",
+        title="DRAGON #4",
+        source_names=("DRAGON#4.EXE", "DRAGON4.EXE"),
+        source_label="DRAGON#4.EXE",
+        text_script=TOOLS / "dragon4" / "extract.py",
+        media_script=TOOLS / "dragon4" / "extract_media.py",
+        expected_sections=7,
+        expected_articles=276,
+        expected_music=5,
+        expected_graphics=59,
+        diet_packed=False,
+        source_format="dragon4",
     ),
 }
 
