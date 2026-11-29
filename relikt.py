@@ -359,6 +359,118 @@ def _check_count(add, label: str, actual: int, expected: int | None) -> None:
         add(WARN, "%s: %d (expected %d)" % (label, actual, expected))
 
 
+def _verify_dragon4_source(
+    edition: Edition,
+    data: bytes,
+    add,
+    result: dict,
+    text_module,
+    media_module,
+) -> None:
+    """Validate Dragon #4's LE layout without requiring EOS blocks."""
+    if len(data) < 0x40:
+        add(FAIL, "LE header can be read", "file is shorter than the MZ header")
+        return
+
+    new_header = struct.unpack_from("<I", data, 0x3C)[0]
+    if new_header + 4 > len(data) or data[new_header:new_header + 2] != b"LE":
+        add(FAIL, "Linear Executable header found",
+            "MZ new-header offset 0x%08X does not point at LE" % new_header)
+        return
+    add(OK, "Linear Executable header found",
+        "LE header at 0x%08X" % new_header)
+
+    resources = media_module.resource_records(data) if media_module else []
+    if len(resources) != 372:
+        add(FAIL, "Dragon #4 resource directory parsed",
+            "expected 372 records, found %d" % len(resources))
+    else:
+        bad = [
+            "record %d: kind 0x%08X, payload 0x%08X+%d"
+            % (index, record.kind, record.offset, record.size)
+            for index, record in enumerate(resources)
+            if record.kind != 0x2710
+            or record.offset + record.size > len(data)
+        ]
+        if bad:
+            add(FAIL, "Dragon #4 resource directory parsed", "\n".join(bad[:20]))
+        else:
+            add(OK, "Dragon #4 resource directory parsed",
+                "372 records at 0x%08X" % 0x4DD62E)
+
+    if text_module is None:
+        add(FAIL, "Dragon #4 article layout parsed",
+            "text extractor module is unavailable")
+    else:
+        try:
+            build_sections = getattr(text_module, "build_sections", None)
+            if build_sections is None:
+                raise AttributeError("build_sections")
+            sections = build_sections(data)
+            articles = [a for section in sections for a in section.articles]
+        except Exception as exc:  # noqa: BLE001 - malformed source is reportable
+            add(FAIL, "Dragon #4 article layout parsed", str(exc))
+        else:
+            add(OK, "Dragon #4 article layout parsed")
+            result["sections"] = [
+                {
+                    "block": 0,
+                    "name": section.name,
+                    "articles": len(section.articles),
+                }
+                for section in sections
+            ]
+            _check_count(add, "text sections", len(sections),
+                         edition.expected_sections)
+            _check_count(add, "articles", len(articles),
+                         edition.expected_articles)
+
+    result["music"] = []
+    if media_module is None:
+        add(FAIL, "XM modules parse cleanly", "media extractor module is unavailable")
+    else:
+        try:
+            modules = media_module.find_modules(data)
+        except Exception as exc:  # noqa: BLE001 - malformed source is reportable
+            add(FAIL, "XM modules parse cleanly", str(exc))
+        else:
+            add(OK, "XM modules parse cleanly")
+            for info in modules:
+                result["music"].append({
+                    "block": 0,
+                    "name": info.name,
+                    "size": info.size,
+                    "channels": info.channels,
+                    "patterns": info.patterns,
+                    "instruments": info.instruments,
+                })
+            _check_count(add, "music modules", len(modules),
+                         edition.expected_music)
+
+    result["graphics"] = []
+    if media_module is None:
+        add(FAIL, "Graphics assets decode cleanly",
+            "media extractor module is unavailable")
+    else:
+        try:
+            image_assets_fn = getattr(media_module, "image_assets", None)
+            if image_assets_fn is None:
+                raise AttributeError("image_assets")
+            assets = image_assets_fn(data)
+        except Exception as exc:  # noqa: BLE001 - malformed source is reportable
+            add(FAIL, "Graphics assets decode cleanly", str(exc))
+        else:
+            for asset in assets:
+                result["graphics"].append({
+                    "file": asset.filename,
+                    "width": asset.width,
+                    "height": asset.height,
+                    "block": 0,
+                })
+            _check_count(add, "graphics assets", len(assets),
+                         edition.expected_graphics)
+
+
 def verify_source(edition: Edition, source: Path, strict: bool = False) -> tuple[dict, int]:
     """Validate one source binary against the edition's expected structure."""
     started = time.perf_counter()
@@ -421,6 +533,36 @@ def verify_source(edition: Edition, source: Path, strict: bool = False) -> tuple
                     % (diet["compressed_end"], len(data)))
     elif diet is not None:
         add(INFO, "DIET v1.45f wrapper detected (not required for this edition)")
+
+    result["scripts"] = {
+        "text": _rel(edition.text_script),
+        "media": _rel(edition.media_script),
+    }
+    if edition.source_format != "eos":
+        text_module = None
+        media_module = None
+        module_errors: list[str] = []
+        try:
+            text_module = load_script_module(edition.text_script)
+        except Exception as exc:  # noqa: BLE001 - a broken extractor is reportable
+            module_errors.append("%s: %s" % (_rel(edition.text_script), exc))
+        try:
+            media_module = load_script_module(edition.media_script)
+        except Exception as exc:  # noqa: BLE001 - a broken extractor is reportable
+            module_errors.append("%s: %s" % (_rel(edition.media_script), exc))
+        if module_errors:
+            add(FAIL, "edition extractor modules are importable",
+                "\n".join(module_errors))
+        else:
+            add(OK, "edition extractor modules are importable")
+        if edition.source_format == "dragon4":
+            _verify_dragon4_source(
+                edition, data, add, result, text_module, media_module
+            )
+        else:
+            add(FAIL, "supported source format",
+                "unknown format %r" % edition.source_format)
+        return _finalize_verify(result, checks, strict, started)
 
     try:
         eos = load_eos_module()
@@ -1165,8 +1307,8 @@ def build_parser() -> argparse.ArgumentParser:
             "  python relikt.py version                show the Relikt version\n"
             "  python relikt.py list                   show all known editions\n"
             "  python relikt.py verify                 verify the default edition (dragon5)\n"
-            "  python relikt.py -e other verify        verify one other edition\n"
-            "  python relikt.py --all full             extract every known edition\n"
+            "  python relikt.py -e dragon4 verify      verify one edition (also: verify -e dragon4)\n"
+            "  python relikt.py --all full             extract every edition (also: full --all)\n"
             "  python relikt.py text                   extract articles only\n"
             "  python relikt.py media                  extract music and graphics only\n"
             "  python relikt.py status                 inspect out/<edition>/\n"
@@ -1178,6 +1320,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--version", action="version",
                         version="Relikt %s" % __version__)
+
+    # Edition selection may appear either before or after the command.  The
+    # subparsers keep their own options for backwards compatibility, so the
+    # top-level values use distinct destinations and are merged in main().
+    parser.add_argument(
+        "-e", "--edition", dest="global_edition", default=None,
+        help="magazine edition to work on (before the command)",
+    )
+    parser.add_argument(
+        "-a", "--all", dest="global_all", action="store_true",
+        help="run the command for every discovered edition (before the command)",
+    )
+    parser.add_argument(
+        "-s", "--source", dest="global_source", metavar="PATH", default=None,
+        help="source binary (before the command)",
+    )
 
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument(
@@ -1200,9 +1358,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     verify = subparsers.add_parser(
         "verify", aliases=["check"], parents=[common],
-        help="validate the source binary and its EOS block structure",
-        description="Validate the source binary, DIET wrapper and EOS blocks. "
-                    "This step reads the source only and writes nothing.",
+        help="validate the source binary and edition-specific structure",
+        description="Validate the source binary, DIET/EOS or edition-specific "
+                    "layout, and expected counts. This step reads the source "
+                    "only and writes nothing.",
     )
     verify.add_argument("-s", "--source", metavar="PATH",
                         help="check another binary instead of the edition default")
@@ -1301,6 +1460,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if getattr(args, "global_edition", None) is not None:
+        args.edition = args.global_edition
+    if getattr(args, "global_all", False):
+        args.all = True
+    if getattr(args, "global_source", None) is not None:
+        args.source = args.global_source
 
     _VERBOSE = bool(getattr(args, "verbose", False))
     _COLOR = _use_color(bool(getattr(args, "no_color", False)))

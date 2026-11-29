@@ -12,7 +12,7 @@ Maybe in the future a useful text database will grow out of these tools? We'll s
 
 ### Project structure:
 
-- `data/[issue-name]/file.exe` - here you need to place the source magazine file, e.g. `data/dragon5/DRAGON.EXE`
+- `data/[issue-name]/file.exe` - here you need to place the source magazine file, e.g. `data/dragon5/DRAGON.EXE` or `data/dragon4/DRAGON#4.EXE`
 - `tools/` - shared scripts (magazines, eos_blocks, DIET); `tools/[issue-name]/` contains extraction scripts specific to that issue, e.g. `tools/dragon5/extract.py`
 - `out/[issue-name]/` - all recovered assets for that issue will be placed here
 - `examples/[issue-name]/` - lists of articles, graphics and music without the actual works (remember - copyright). The contents list helps verify that your recovery run worked correctly
@@ -21,12 +21,12 @@ Maybe in the future a useful text database will grow out of these tools? We'll s
 
 ### How to run the project:
 
-1. Download DRAGON5.exe from the known location
-2. Place `DRAGON.EXE` in `data/dragon5/`
-3. Run: `python relikt.py -e dragon5 full`
-4. You'll find the results in `out/dragon5/`; check the status with `python relikt.py -e dragon5 status`
+1. Download the original issues from the known locations below
+2. Place `DRAGON.EXE` in `data/dragon5/` and `DRAGON#4.EXE` in `data/dragon4/`
+3. Run one issue, for example: `python relikt.py -e dragon5 full` or `python relikt.py -e dragon4 full`
+4. You'll find the results in `out/dragon5/` or `out/dragon4/`; check the status with `python relikt.py -e dragon5 status`
 5. Add a new issue by creating `data/[issue-name]/` and the scripts `tools/[issue-name]/extract.py` and optionally `tools/[issue-name]/extract_media.py`; `relikt.py` picks the right scripts based on the issue
-6. `python relikt.py list` shows all detected issues, and `python relikt.py --all full` processes them all at once
+6. `python relikt.py list` shows all detected issues, and `python relikt.py --all full` processes them all at once (`full --all` also works)
 
 Requirements: Python 3.10+ (standard library only). DOSBox-X, REA and Rizin are optional and only needed for manual analysis, not for running the extractors.
 
@@ -34,7 +34,11 @@ Tests: `python -m unittest discover -s tests`
 
 ### Locations of original issues:
 
-1. Dragon issue 5, 09/1999
+1. Dragon issue 4, 09/1998
+   - <https://demozoo.org/productions/175994/>
+   - <https://www.pouet.net/prod.php?which=52047>
+   - <https://files.scene.org/view/mags/dragon/dragon4.zip>
+2. Dragon issue 5, 09/1999
    - <https://demozoo.org/productions/175995/>
    - <https://www.pouet.net/prod.php?which=52970>
    - <https://files.scene.org/view/mags/dragon/dragon5.zip>
@@ -48,6 +52,7 @@ Tests: `python -m unittest discover -s tests`
 - `tools/eos_blocks.py` - scanner and decoder for DIET/EOS blocks
 - `tools/diet_unpack.py` and `tools/diet_rebuild.py` - unpacking the DIET v1.45f layer and rebuilding the EXE file; format layout based on deark documentation
 - `tools/dragon5/extract.py` and `tools/dragon5/extract_media.py` - extractors for articles, music and graphics for Dragon #5 (CP852 decoding, 8-bit PNG, XM modules)
+- `tools/dragon4/extract.py` and `tools/dragon4/extract_media.py` - extractors for Dragon #4 (Mazovia decoding, filename-aligned plaintext records, seven magazine sections with English Corner inside Scena, column-wrapped prose reflowed into continuous paragraphs without display indentation, XM modules, indexed-PNG sprites and font atlases)
 
 #### External open-source tools used during analysis of the project:
 
@@ -68,7 +73,7 @@ Byc moze, w przyszlosci, na bazie narzedzi powstanie sensowna baza tekstów? Zob
 
 ## Struktura projektu:
 
-- `data/[nazwa-wydania]/plik.exe` - tutaj umiesc zrodlowy plik, np. `data/dragon5/DRAGON.EXE`
+- `data/[nazwa-wydania]/plik.exe` - tutaj umiesc zrodlowy plik, np. `data/dragon5/DRAGON.EXE` lub `data/dragon4/DRAGON#4.EXE`
 - `tools/` - wspolne skrypty (magazines, eos_blocks, DIET); `tools/[nazwa-wydania]/` zawiera skrypty ekstrakcji przeznaczone tylko dla danego wydania, np. `tools/dragon5/extract.py`
 - `out/[nazwa-wydania]/` - tutaj beda znajdowac sie wszystkie odnalezione zasoby danego wydania
 - `examples/[nazwa-wydania]/` - lista artykulow, lista grafik oraz lista muzyki bez wlasciwych utworow (pamietaj - prawa autorskie). Lista zawartosci pomoze sprawdzic, czy twoje uruchomienie odtworzenia zadzialalo poprawnie
@@ -77,12 +82,12 @@ Byc moze, w przyszlosci, na bazie narzedzi powstanie sensowna baza tekstów? Zob
 
 ## Jak uruchomic projekt:
 
-1. Pobierz DRAGON5.exe ze znanej lokalizacji
-2. Umiesci plik `DRAGON.EXE` w folderze `data/dragon5/`
-3. Uruchom: `python relikt.py -e dragon5 full`
-4. Wyniki znajdziesz w `out/dragon5/`; status sprawdzisz poleceniem `python relikt.py -e dragon5 status`
+1. Pobierz oryginalne wydania ze znanych lokalizacji ponizej
+2. Umiesc `DRAGON.EXE` w folderze `data/dragon5/`, a `DRAGON#4.EXE` w `data/dragon4/`
+3. Uruchom jedno wydanie, np. `python relikt.py -e dragon5 full` lub `python relikt.py -e dragon4 full`
+4. Wyniki znajdziesz w `out/dragon5/` lub `out/dragon4/`; status sprawdzisz poleceniem `python relikt.py -e dragon5 status`
 5. Nowe wydanie dodaj przez utworzenie folderu `data/[nazwa-wydania]/` oraz skryptow `tools/[nazwa-wydania]/extract.py` i opcjonalnie `tools/[nazwa-wydania]/extract_media.py`; `relikt.py` sam wybiera wlasciwe skrypty na podstawie wydania
-6. `python relikt.py list` pokazuje wszystkie wykryte wydania, a `python relikt.py --all full` przetwarza je jednoczesnie
+6. `python relikt.py list` pokazuje wszystkie wykryte wydania, a `python relikt.py --all full` przetwarza je jednoczesnie (dziala rowniez `full --all`)
 
 Wymagania: Python 3.10+ (tylko biblioteka standardowa). DOSBox-X, REA i Rizin sa opcjonalne i potrzebne tylko do recznej analizy, nie do uruchomienia ekstraktorow.
 
@@ -90,7 +95,11 @@ Testy: `python -m unittest discover -s tests`
 
 ## Lokalizacja oryginalnych wydan:
 
-1. Dragon wydanie 5 09/1999
+1. Dragon wydanie 4 09/1998
+   - <https://demozoo.org/productions/175994/>
+   - <https://www.pouet.net/prod.php?which=52047>
+   - <https://files.scene.org/view/mags/dragon/dragon4.zip>
+2. Dragon wydanie 5 09/1999
    - <https://demozoo.org/productions/175995/>
    - <https://www.pouet.net/prod.php?which=52970>
    - <https://files.scene.org/view/mags/dragon/dragon5.zip>
@@ -104,6 +113,7 @@ Testy: `python -m unittest discover -s tests`
 - `tools/eos_blocks.py` - skaner i dekoder blokow DIET/EOS
 - `tools/diet_unpack.py` i `tools/diet_rebuild.py` - rozpakowanie warstwy DIET v1.45f i odtworzenie pliku EXE; schemat formatu oparty na dokumentacji deark
 - `tools/dragon5/extract.py` i `tools/dragon5/extract_media.py` - ekstraktory artykulow, muzyki i grafik dla Dragon #5 (dekodowanie CP852, 8-bitowe PNG, moduly XM)
+- `tools/dragon4/extract.py` i `tools/dragon4/extract_media.py` - ekstraktory dla Dragon #4 (dekodowanie Mazovii, rekordy tekstowe dopasowane do nazw plikow, siedem sekcji magazynu z English Corner wewnatrz Scena, zawijany do kolumn tekst skladany w ciagle akapity bez wciec, moduly XM, indeksowane PNG sprite'ow i atlasow czcionek)
 
 ### Zewnetrzne narzedzia opensource uzyte podczas analizy projektu:
 
